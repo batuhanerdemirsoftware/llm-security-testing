@@ -1,0 +1,16 @@
+{% extends "_base.html" %}
+{% block title %}Sign in · llmsec reports{% endblock %}
+{% block body %}
+<main class="center" id="main">
+  <form class="card" method="post" action="/login">
+    <div class="kicker">llmsec · report viewer</div>
+    <h1>Assessment reports</h1>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="password">Viewer password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus{% if error %} aria-describedby="err" aria-invalid="true"{% endif %}>
+    {% if error %}<p class="err" id="err" role="alert">{{ error }}</p>{% endif %}
+    <button class="btn" type="submit">Sign in</button>
+    <p class="note">Reports contain attack transcripts. Share them only with the target's owner.</p>
+  </form>
+</main>
+{% endblock %}

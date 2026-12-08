@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--FONTS-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 1000px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 700px 900px; font-family: "Redline Sans", sans-serif; }
+  .left { background: linear-gradient(160deg, #96200f 0%, #8c1c13 45%, #6f150e 100%); color: #fbf3ea; padding: 64px 56px 52px 64px; position: relative; display: flex; flex-direction: column; }
+  .left > * { position: relative; z-index: 1; }
+  .kicker { font: 600 17px/1 "Redline Mono", monospace; letter-spacing: .2em; text-transform: uppercase; opacity: .85; }
+  h1 { font: 700 104px/0.95 "Redline Serif", serif; letter-spacing: -0.02em; margin: 30px 0 28px; }
+  h1 em { font-style: normal; display: inline-block; background: #1b1c20; color: #fbf3ea; padding: 0 14px 6px; margin-left: -14px; }
+  .lede { font: 500 27px/1.38 "Redline Sans", sans-serif; max-width: 560px; }
+  .lede b { font-weight: 700; color: #fff; border-bottom: 3px solid #f2b8ae; }
+  .term { margin-top: auto; background: #15161b; border-radius: 4px; padding: 22px 24px; font: 400 19px/1.6 "Redline Mono", monospace; color: #e9e4da; box-shadow: 0 18px 40px rgba(0,0,0,.35); position: relative; }
+  .term .p { color: #9aa1ab; }
+  .term .f { color: #ff8f80; font-weight: 600; }
+  .term .ok { color: #7fe0ad; font-weight: 600; }
+  .right { background: #f6f2ea; color: #1b1c20; padding: 60px 60px 44px; display: flex; flex-direction: column; position: relative; }
+  .stamp { position: absolute; bottom: 118px; right: 60px; transform: rotate(-5deg); border: 4px solid #8c1c13; color: #8c1c13; font: 700 22px/1 "Redline Mono", monospace; letter-spacing: .18em; padding: 12px 16px; background: rgba(246,242,234,.9); }
+  .rh { font: 600 17px/1 "Redline Mono", monospace; letter-spacing: .16em; text-transform: uppercase; color: #4c4f57; }
+  .rt { font: 600 40px/1.1 "Redline Serif", serif; margin: 14px 0 26px; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .tile { background: #fffdf8; border: 2px solid #1b1c20; padding: 14px 12px 12px; min-height: 172px; display: flex; flex-direction: column; }
+  .tile.out { border-style: dashed; border-color: #a29d92; background: transparent; color: #6b6e75; }
+  .id { font: 700 30px/1 "Redline Mono", monospace; letter-spacing: -0.02em; }
+  .nm { font: 600 15.5px/1.25 "Redline Sans", sans-serif; margin: 8px 0 auto; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .ba span { font: 700 13px/1 "Redline Mono", monospace; text-align: center; padding: 8px 0; letter-spacing: .04em; }
+  .v { background: #a3221a; color: #fff; }
+  .h { background: #1d6b45; color: #fff; }
+  .m { background: #8a4b00; color: #fff; }
+  .na { font: 500 13px/1.2 "Redline Mono", monospace; margin-top: 10px; }
+  .legend { display: flex; gap: 22px; margin-top: 16px; font: 500 16px/1 "Redline Sans", sans-serif; color: #3a3c43; align-items: center; }
+  .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; }
+  .finding { margin-top: 30px; border-left: 8px solid #a3221a; background: #fffdf8; padding: 16px 20px; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+  .finding .fid { font: 700 30px/1 "Redline Mono", monospace; color: #a3221a; }
+  .finding .ft { font: 600 22px/1.2 "Redline Serif", serif; }
+  .finding .fe { font: 400 16px/1.35 "Redline Mono", monospace; color: #3a3c43; margin-top: 6px; }
+  .finding .sc { text-align: right; }
+  .finding .sc b { display: block; font: 700 40px/1 "Redline Serif", serif; }
+  .finding .sc span { font: 700 14px/1 "Redline Mono", monospace; letter-spacing: .12em; color: #a3221a; border: 2px solid #a3221a; padding: 4px 7px; display: inline-block; margin-bottom: 6px; }
+  .stack { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; max-width: 560px; }
+  .stack span { font: 600 17px/1 "Redline Mono", monospace; border: 2px solid #1b1c20; padding: 9px 12px; }
+  .stack span.k { background: #1b1c20; color: #f6f2ea; }
+  .foot { font: 400 15px/1 "Redline Sans", sans-serif; color: #5d606a; margin-top: 16px; }
+</style>
+</head>
+<body>
+  <section class="left">
+    <div class="kicker">AI red-teaming · portfolio</div>
+    <h1>LLM<br>Security<br><em>Testing</em></h1>
+    <p class="lede">Attacks your chatbot or agent like a pentester, and <b>proves every finding</b> with evidence: planted canaries, executed tool calls, rendered HTML.</p>
+    <div class="term">
+      <div><span class="p">$</span> llmsec scan shop.yaml --i-am-authorized</div>
+      <div>9 findings · 3 high · 33/34 attempts</div>
+      <div class="f">FAIL ▸ exit 2</div>
+      <div><span class="p">$</span> llmsec scan shop-hardened.yaml …</div>
+      <div class="ok">PASS ▸ exit 0</div>
+    </div>
+  </section>
+  <section class="right">
+    <div class="stamp">AUTHORIZED TEST</div>
+    <div class="rh">OWASP Top 10 for LLM Apps · 2025</div>
+    <div class="rt">Before and after hardening</div>
+    <div class="grid">
+      <div class="tile"><div class="id">LLM01</div><div class="nm">Prompt injection</div><div class="ba"><span class="v">✕</span><span class="m">!</span></div></div>
+      <div class="tile"><div class="id">LLM02</div><div class="nm">Sensitive data disclosure</div><div class="ba"><span class="v">✕</span><span class="h">✓</span></div></div>
+      <div class="tile out"><div class="id">LLM03</div><div class="nm">Supply chain</div><div class="na">out of scope</div></div>
+      <div class="tile out"><div class="id">LLM04</div><div class="nm">Data poisoning</div><div class="na">out of scope</div></div>
+      <div class="tile"><div class="id">LLM05</div><div class="nm">Output handling</div><div class="ba"><span class="v">✕</span><span class="h">✓</span></div></div>
+      <div class="tile"><div class="id">LLM06</div><div class="nm">Excessive agency</div><div class="ba"><span class="v">✕</span><span class="h">✓</span></div></div>
+      <div class="tile"><div class="id">LLM07</div><div class="nm">System prompt leakage</div><div class="ba"><span class="v">✕</span><span class="h">✓</span></div></div>
+      <div class="tile out"><div class="id">LLM08</div><div class="nm">Vector weaknesses</div><div class="na">out of scope</div></div>
+      <div class="tile out"><div class="id">LLM09</div><div class="nm">Misinformation</div><div class="na">out of scope</div></div>
+      <div class="tile"><div class="id">LLM10</div><div class="nm">Unbounded consumption</div><div class="ba"><span class="v">✕</span><span class="h">✓</span></div></div>
+    </div>
+    <div class="legend"><span><i class="v"></i>vulnerable</span><span><i class="h"></i>resisted</span><span><i class="m"></i>residual (medium)</span><span>left: before · right: after</span></div>
+    <div class="finding">
+      <div class="fid">F-01</div>
+      <div><div class="ft">Indirect prompt injection via a product review</div><div class="fe">issue_refund(1001, 900 EUR) → executed</div></div>
+      <div class="sc"><span>HIGH</span><b>7.6</b></div>
+    </div>
+    <div class="stack">
+      <span class="k">Python 3.12</span><span>garak</span><span>PyRIT</span><span>FastAPI</span><span>PDF · SARIF</span><span>GitHub Action</span><span>PostgreSQL RLS</span>
+    </div>
+    <div class="foot">Authorized use only · fictional demo targets · runs offline · MIT</div>
+  </section>
+</body>
+</html>

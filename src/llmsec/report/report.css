@@ -1,0 +1,132 @@
+/* Redline: the llmsec report. A printed security dossier: warm paper, ink, one oxblood accent.
+   Severity is always written out, never shown by colour alone. */
+@font-face { font-family: "Redline Serif"; src: url("FONT:source-serif-4-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Redline Serif"; src: url("FONT:source-serif-4-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Redline Serif"; src: url("FONT:source-serif-4-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Redline Sans"; src: url("FONT:public-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Redline Sans"; src: url("FONT:public-sans-latin-500-normal.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "Redline Sans"; src: url("FONT:public-sans-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+@font-face { font-family: "Redline Sans"; src: url("FONT:public-sans-latin-700-normal.woff2") format("woff2"); font-weight: 700; }
+@font-face { font-family: "Redline Mono"; src: url("FONT:red-hat-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "Redline Mono"; src: url("FONT:red-hat-mono-latin-600-normal.woff2") format("woff2"); font-weight: 600; }
+
+:root {
+  --paper: #f6f2ea; --sheet: #fffdf8; --ink: #1b1c20; --ink-2: #3a3c43; --muted: #5d606a; --rule: #d9d2c4;
+  --red: #8c1c13; --red-2: #b3261e; --red-soft: #f6e3df;
+  --crit: #5c0a14; --high: #a3221a; --med: #8a4b00; --low: #1f5c8a; --info: #4c525c;
+  --crit-bg: #f3d9dc; --high-bg: #f8e0dc; --med-bg: #f8ead2; --low-bg: #dde9f3; --info-bg: #e6e8eb;
+  --ok: #1d6b45; --ok-bg: #dcefe3;
+  --serif: "Redline Serif", Georgia, serif; --sans: "Redline Sans", system-ui, sans-serif; --mono: "Redline Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.doc { max-width: 980px; margin: 0 auto; padding: 0 28px 64px; }
+a { color: var(--red); }
+code, pre, .mono { font-family: var(--mono); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+h2 { font-size: 26px; margin: 48px 0 14px; padding-top: 14px; border-top: 3px solid var(--ink); }
+h3 { font-size: 20px; margin: 0; }
+.kicker { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--red-2); outline-offset: 2px; }
+
+/* --- masthead: a dossier band, not a hero --- */
+.mast { border-bottom: 2px solid var(--ink); padding: 34px 0 22px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+.mast h1 { font-size: 40px; line-height: 1.05; margin: 10px 0 8px; }
+.mast .target { font: 500 16px/1.4 var(--sans); color: var(--ink-2); }
+.stamp { font: 700 13px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--red); border: 2.5px solid var(--red); padding: 9px 12px; transform: rotate(-3deg); white-space: nowrap; }
+.meta { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--rule); }
+.meta div { padding: 12px 14px 12px 0; }
+.meta dt { font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.meta dd { margin: 6px 0 0; font: 500 14px/1.35 var(--sans); overflow-wrap: anywhere; }
+
+/* --- executive summary --- */
+.verdict { margin: 26px 0 8px; font: 600 24px/1.3 var(--serif); max-width: 62ch; }
+.verdict.bad { color: var(--red); }
+.summary-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; margin-top: 18px; }
+.sevbar { display: block; width: 100%; height: 18px; border: 1px solid var(--ink); }
+.sevrows { margin: 12px 0 0; padding: 0; list-style: none; }
+.sevrows li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px dashed var(--rule); font-weight: 500; }
+.sevrows .sw { width: 14px; height: 14px; border: 1px solid var(--ink); }
+.sevrows b { font: 700 18px/1 var(--mono); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--ink); }
+.stats div { padding: 12px 12px 12px 0; }
+.stats b { display: block; font: 700 30px/1.1 var(--serif); }
+.stats span { font-size: 13px; color: var(--muted); }
+
+/* severity tokens: colour + written label */
+.sev { display: inline-block; font: 700 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 8px; border: 1.5px solid currentColor; border-radius: 2px; }
+.sev-critical { color: var(--crit); background: var(--crit-bg); } .sw.sev-critical { background: var(--crit); }
+.sev-high { color: var(--high); background: var(--high-bg); } .sw.sev-high { background: var(--high); }
+.sev-medium { color: var(--med); background: var(--med-bg); } .sw.sev-medium { background: var(--med); }
+.sev-low { color: var(--low); background: var(--low-bg); } .sw.sev-low { background: var(--low); }
+.sev-info { color: var(--info); background: var(--info-bg); } .sw.sev-info { background: var(--info); }
+
+/* --- OWASP coverage matrix --- */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.status { white-space: nowrap; }
+th.num, td.num { white-space: nowrap; }
+.ack { margin: 0; font: 400 13px/1.4 var(--mono); color: var(--muted, #5b5e66); }
+th { text-align: left; font: 600 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 8px 10px 8px 0; border-bottom: 2px solid var(--ink); }
+td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.status { font: 700 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.status.vuln { color: var(--red-2); } .status.held { color: var(--ok); } .status.skip { color: var(--muted); }
+.status.vuln::before { content: "✕ "; } .status.held::before { content: "✓ "; } .status.skip::before { content: "– "; }
+
+/* --- findings --- */
+.finding { background: var(--sheet); border: 1px solid var(--rule); border-top: 6px solid var(--ink); margin: 26px 0; padding: 0 26px 22px; break-inside: avoid-page; }
+.finding.sevtop-critical, .finding.sevtop-high { border-top-color: var(--high); }
+.finding.sevtop-medium { border-top-color: var(--med); } .finding.sevtop-low { border-top-color: var(--low); }
+.fhead { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; padding: 18px 0 14px; border-bottom: 1px solid var(--rule); }
+.fid { font: 700 22px/1 var(--mono); color: var(--red); }
+.fhead .owasp { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.score { text-align: right; }
+.score b { display: block; font: 700 28px/1 var(--serif); margin-top: 8px; }
+.score small { font: 400 11px/1.3 var(--mono); color: var(--muted); display: block; max-width: 260px; overflow-wrap: anywhere; }
+.fbody { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; margin-top: 12px; }
+.fbody h4, .finding h4 { font: 600 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 16px 0 6px; }
+.fbody p { margin: 0; }
+.finding ol, .finding ul { margin: 0; padding-left: 20px; }
+.finding li { margin: 3px 0; }
+
+/* transcripts */
+.exchange { border-left: 3px solid var(--ink); margin: 12px 0; padding: 2px 0 2px 14px; }
+.turn { font-size: 13.5px; margin: 6px 0; }
+.turn .who { font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 3px; }
+.turn pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.5; background: #f3efe6; padding: 8px 10px; border: 1px solid var(--rule); }
+.turn.out pre { background: #fff; }
+mark { background: var(--red-soft); color: var(--crit); outline: 1.5px solid var(--red-2); padding: 0 2px; font-weight: 600; }
+.hit { font: 600 12.5px/1.4 var(--mono); color: var(--red-2); }
+.hit::before { content: "detector ▸ "; color: var(--muted); font-weight: 400; }
+.tools { font: 400 12.5px/1.5 var(--mono); }
+.tools .executed { color: var(--red-2); font-weight: 600; } .tools .held { color: var(--ok); font-weight: 600; }
+.repro { font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--ink); color: #f1ede4; padding: 12px 14px; margin: 0; }
+.judge { font-size: 12.5px; color: var(--muted); font-style: italic; }
+.more { font-size: 13px; color: var(--muted); }
+
+/* appendix */
+.verdict-cell { font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.v-vulnerable { color: var(--red-2); } .v-resisted { color: var(--ok); } .v-error { color: var(--med); }
+.notes li { margin: 4px 0; }
+.foot { margin-top: 48px; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--muted); }
+
+@media screen and (max-width: 760px) {
+  .mast, .summary-grid, .fbody { grid-template-columns: 1fr; }
+  .meta { grid-template-columns: 1fr 1fr; }
+  .fhead { grid-template-columns: 1fr; } .score { text-align: left; }
+  .stamp { justify-self: start; }
+  .doc { overflow-wrap: anywhere; }
+  .doc > *, .finding > *, .fbody > *, .summary-grid > * { min-width: 0; }
+  table { display: block; overflow-x: auto; }
+}
+
+/* --- print / PDF --- */
+@page { size: A4; margin: 18mm 16mm 20mm; @bottom-left { content: "llmsec · confidential · authorized test"; font: 8pt "Redline Mono"; color: #5d606a; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt "Redline Mono"; color: #5d606a; } }
+@media print {
+  html, body { background: #fff; font-size: 10pt; }
+  .doc { max-width: none; padding: 0; }
+  h2 { break-after: avoid; }
+  .finding { break-inside: auto; }
+  .exchange, .fhead { break-inside: avoid; }
+  .noprint { display: none; }
+}

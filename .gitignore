@@ -1,0 +1,19 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+eval/out/
+reports/
+*.egg-info/
+dist/
+.claude/
+
+# local exports and credentials
+reports/
+secrets/

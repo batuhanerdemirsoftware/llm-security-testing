@@ -1,0 +1,8 @@
+<header class="vbar noprint">
+  <a class="vbrand" href="/"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 9h16" stroke="currentColor" stroke-width="2"/><path d="M8 14h8M8 17h5" stroke="#e5483b" stroke-width="2"/></svg><span>llmsec</span></a>
+  <nav aria-label="Report">
+    <a href="/">All runs</a>
+    {% for ext in files %}<a href="/runs/{{ run.id }}/download/{{ ext }}">{{ ext|upper }}</a>{% endfor %}
+  </nav>
+  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form>
+</header>

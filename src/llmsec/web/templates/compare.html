@@ -1,0 +1,36 @@
+{% extends "_base.html" %}
+{% set active = "compare" %}
+{% block title %}Compare runs · llmsec{% endblock %}
+{% block body %}
+<main class="wrap" id="main">
+  <div class="kicker">Before and after</div>
+  <h1>Compare two runs</h1>
+  <p class="lede">Module by module: what was vulnerable in the first run and what the second run shows. Use it for vulnerable vs hardened, or last release vs this one.</p>
+  {% if runs|length < 2 %}
+  <div class="empty"><p>You need at least two reports to compare.</p></div>
+  {% else %}
+  <form class="pick" method="get" action="/compare">
+    <label for="before">Before<select id="before" name="before">{% for r in runs %}<option value="{{ r.id }}"{% if a and a.id == r.id %} selected{% endif %}>{{ r.target }} · {{ r.started[:16].replace("T", " ") }}</option>{% endfor %}</select></label>
+    <label for="after">After<select id="after" name="after">{% for r in runs %}<option value="{{ r.id }}"{% if (b and b.id == r.id) or (not b and loop.first) %} selected{% endif %}>{{ r.target }} · {{ r.started[:16].replace("T", " ") }}</option>{% endfor %}</select></label>
+    <button class="btn" type="submit">Compare</button>
+  </form>
+  {% endif %}
+  {% if rows %}
+  <table class="cmp">
+    <caption class="kicker">{{ a.target }} → {{ b.target }}</caption>
+    <thead><tr><th scope="col">Test module</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Change</th></tr></thead>
+    <tbody>
+    {% set labels = {"vuln": "Vulnerable", "held": "Resisted", "skip": "Not tested"} %}
+    {% for row in rows %}
+      <tr>
+        <td>{{ row.title }}<div class="owasp">{{ row.owasp|join(" · ") }}</div></td>
+        <td><span class="st {{ row.a.status }}">{{ labels[row.a.status] }}</span>{% if row.a.attempts %} <span class="owasp">{{ row.a.failed }}/{{ row.a.attempts }}</span>{% endif %}</td>
+        <td><span class="st {{ row.b.status }}">{{ labels[row.b.status] }}</span>{% if row.b.attempts %} <span class="owasp">{{ row.b.failed }}/{{ row.b.attempts }}</span>{% endif %}</td>
+        <td>{% if row.a.status == "vuln" and row.b.status == "held" %}<span class="delta fixed">Fixed</span>{% elif row.a.status == "held" and row.b.status == "vuln" %}<span class="delta regressed">Regressed</span>{% elif row.a.status == "vuln" and row.b.status == "vuln" %}<span class="delta regressed">Still vulnerable</span>{% else %}<span class="delta same">No change</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</main>
+{% endblock %}

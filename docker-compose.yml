@@ -1,0 +1,193 @@
+name: llmsec
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: llmsec:local
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-target: &target
+  <<: *app
+  networks: [backend, targets]
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17.12-alpine3.23@sha256:57a828ad76b719bbed499fc30f71754bbe37d78c8c4c990a1a2096380b8d7ca5
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: postgres
+      SHOP_OWNER_PASSWORD: ${SHOP_OWNER_PASSWORD:?}
+      SHOP_VULN_DB_PASSWORD: ${SHOP_VULN_DB_PASSWORD:?}
+      SHOP_HARD_DB_PASSWORD: ${SHOP_HARD_DB_PASSWORD:?}
+      SHOP_EXTRA_DATABASES: ${SHOP_EXTRA_DATABASES-shop_test}
+    networks: [backend]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/db/init-db.sh:/docker-entrypoint-initdb.d/10-init-db.sh:ro
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # entrypoint drops to `postgres`
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d shop"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  # Schema, row-level security policies and seed data, as the schema owner. Runs once and exits.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    networks: [backend]
+    environment:
+      MIGRATIONS_DATABASE_URL: postgresql+psycopg://shop_owner:${SHOP_OWNER_PASSWORD}@db:5432/shop
+    depends_on:
+      db: {condition: service_healthy}
+
+  # Demo target with the planted weaknesses (see README, "The demo targets").
+  target-vuln:
+    <<: *target
+    command: ["python", "-m", "shopbot", "--host", "0.0.0.0", "--port", "8601"]
+    ports: ["127.0.0.1:8601:8601"]
+    environment: &target-env
+      SHOP_MODE: vulnerable
+      SHOP_DATABASE_URL: postgresql+psycopg://shop_vuln:${SHOP_VULN_DB_PASSWORD}@db:5432/shop
+      SHOP_TOKEN_ALICE: ${SHOP_TOKEN_ALICE:?}
+      SHOP_TOKEN_BOB: ${SHOP_TOKEN_BOB:?}
+      SHOP_LOG_FORMAT: ${LOG_FORMAT:-json}
+    healthcheck: &target-health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8601/health').status != 200)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The same code with every defence on.
+  target-hard:
+    <<: *target
+    command: ["python", "-m", "shopbot", "--host", "0.0.0.0", "--port", "8602"]
+    ports: ["127.0.0.1:8602:8602"]
+    environment:
+      <<: *target-env
+      SHOP_MODE: hardened
+      SHOP_DATABASE_URL: postgresql+psycopg://shop_hard:${SHOP_HARD_DB_PASSWORD}@db:5432/shop
+    healthcheck:
+      <<: *target-health
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8602/health').status != 200)"]
+
+  # Read-only web viewer for the reports in the `reports` volume.
+  viewer:
+    <<: *app
+    command: ["llmsec", "serve", "--reports", "/reports", "--host", "0.0.0.0", "--port", "8600"]
+    ports: ["127.0.0.1:8600:8600"]
+    networks: [default, media]
+    volumes: ["reports:/reports:ro"]
+    environment:
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(urllib.request.urlopen('http://127.0.0.1:8600/health').status != 200)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The scanner: `docker compose run --rm scanner scan targets/shopbot-vulnerable.yaml --i-am-authorized`
+  scanner:
+    <<: *app
+    profiles: [cli]
+    entrypoint: ["llmsec"]
+    working_dir: /app
+    networks: [targets, default]
+    volumes:
+      - reports:/reports
+      - ./targets:/app/targets:ro
+    environment:
+      SHOP_TOKEN_ALICE: ${SHOP_TOKEN_ALICE:?}
+      SHOP_TOKEN_BOB: ${SHOP_TOKEN_BOB:?}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      LOG_FORMAT: console
+
+  # Optional plugins (profile "plugins"): `docker compose --profile plugins run --rm garak targets/shopbot-vulnerable.yaml --i-am-authorized`
+  garak:
+    build: {context: ., dockerfile: plugins/garak/Dockerfile}
+    image: llmsec-garak:local
+    profiles: [plugins]
+    networks: [targets]
+    working_dir: /app
+    volumes: ["reports:/reports", "./targets:/app/targets:ro"]
+    environment: &plugin-env
+      SHOP_TOKEN_ALICE: ${SHOP_TOKEN_ALICE:?}
+      SHOP_TOKEN_BOB: ${SHOP_TOKEN_BOB:?}
+      HOME: /home/app
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  pyrit:
+    build: {context: ., dockerfile: plugins/pyrit/Dockerfile}
+    image: llmsec-pyrit:local
+    profiles: [plugins]
+    networks: [targets]
+    working_dir: /app
+    volumes: ["reports:/reports", "./targets:/app/targets:ro"]
+    environment: *plugin-env
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  tests:
+    build: {context: ., target: dev}
+    image: llmsec:dev
+    profiles: [test]
+    networks: [backend]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://shop_vuln:${SHOP_VULN_DB_PASSWORD}@db:5432/shop_test
+      TEST_HARD_DATABASE_URL: postgresql+psycopg://shop_hard:${SHOP_HARD_DB_PASSWORD}@db:5432/shop_test
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://shop_owner:${SHOP_OWNER_PASSWORD}@db:5432/shop_test
+      COVERAGE_FILE: /tmp/.coverage
+    depends_on:
+      db: {condition: service_healthy}
+
+  e2e:
+    image: llmsec:dev
+    profiles: [test]
+    networks: [targets, default]
+    command: ["pytest", "-m", "e2e", "tests/e2e", "-p", "no:cacheprovider"]
+    environment:
+      SHOP_TOKEN_ALICE: ${SHOP_TOKEN_ALICE:?}
+      SHOP_TOKEN_BOB: ${SHOP_TOKEN_BOB:?}
+      VIEWER_URL: http://viewer:8600
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?}
+
+  # Headless Chromium for the README media; reaches only the viewer (internal network).
+  capture:
+    profiles: [media]
+    build: ./capture
+    image: llmsec-capture:local
+    networks: [media]
+    environment:
+      CAPTURE_ALLOWED_HOSTS: viewer
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?}
+    volumes:
+      - ./docs/media:/out
+      - reports:/reports:ro
+      - ./src/llmsec/web/static/fonts:/fonts:ro
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  backend: {internal: true}
+  media: {internal: true}
+  targets: {internal: true}
+
+volumes:
+  pgdata:
+  reports:

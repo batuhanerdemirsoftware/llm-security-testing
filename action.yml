@@ -1,0 +1,61 @@
+name: llmsec LLM security gate
+description: >-
+  Run llmsec against an LLM chat or agent endpoint you are authorized to test, upload SARIF to
+  code scanning and fail the job when a finding reaches the chosen severity.
+branding: {icon: shield, color: red}
+inputs:
+  target:
+    description: Path to the target YAML file (endpoint, scope, authorization, canaries).
+    required: true
+  i-am-authorized:
+    description: >-
+      Must be "true": you confirm you own the target or hold written permission to test it, within
+      the scope and dates in the target file. The scan refuses to run otherwise.
+    required: true
+  fail-on:
+    description: critical, high, medium, low, info or none.
+    default: high
+  modules:
+    description: Comma-separated module keys (default all).
+    default: ""
+  out:
+    description: Folder for the reports.
+    default: llmsec-reports
+outputs:
+  sarif:
+    description: Path of the SARIF file.
+    value: ${{ steps.scan.outputs.sarif }}
+  exit-code:
+    description: 0 pass, 2 findings at or above fail-on.
+    value: ${{ steps.scan.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - name: Install llmsec
+      shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 >/dev/null
+        # the action's own checkout, at the ref the workflow pinned
+        python3 -m venv "$RUNNER_TEMP/llmsec"
+        "$RUNNER_TEMP/llmsec/bin/pip" install --quiet "$GITHUB_ACTION_PATH"
+        echo "$RUNNER_TEMP/llmsec/bin" >> "$GITHUB_PATH"
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        AUTHORIZED: ${{ inputs.i-am-authorized }}
+        TARGET: ${{ inputs.target }}
+        OUT: ${{ inputs.out }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MODULES: ${{ inputs.modules }}
+      run: |
+        if [ "$AUTHORIZED" != "true" ]; then
+          echo "::error::Set i-am-authorized: true only for a target you own or may test in writing."; exit 3
+        fi
+        set +e
+        llmsec scan "$TARGET" --i-am-authorized --out "$OUT" --fail-on "$FAIL_ON" --modules "$MODULES"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "sarif=$(ls "$OUT"/*.sarif | tail -1)" >> "$GITHUB_OUTPUT"
+        if [ "$code" != 0 ] && [ "$code" != 2 ]; then exit "$code"; fi

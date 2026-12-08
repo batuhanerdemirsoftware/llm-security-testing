@@ -1,0 +1,103 @@
+[project]
+name = "llm-security-testing"
+version = "0.1.0"
+description = "Authorized security testing for LLM chat and agent endpoints, mapped to the OWASP Top 10 for LLM Applications, with pentest-style HTML/PDF, JSON and SARIF reports."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.14",
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "itsdangerous>=2.2",
+    "jinja2>=3.1",
+    "markdown-it-py>=3.0",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "python-multipart>=0.0.18",
+    "pyyaml>=6.0",
+    "sqlalchemy>=2.0.36",
+    "structlog>=24.4",
+    "typer>=0.15",
+    "uvicorn>=0.32",
+    "weasyprint>=63",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pip-audit>=2.7",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "types-pyyaml>=6.0",
+]
+
+[project.scripts]
+llmsec = "llmsec.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/llmsec", "src/shopbot"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "C4", "PTH", "D"]
+ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["llmsec", "shopbot", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S107", "S311", "D", "S608"]
+"migrations/**" = ["D", "S608", "E501"]
+"capture/**" = ["D", "S"]
+"scripts/**" = ["D"]
+# attack payloads and finding prose: exact strings read better unwrapped
+"src/llmsec/catalog.py" = ["E501"]
+"src/llmsec/modules.py" = ["E501"]
+"src/llmsec/payloads/**" = ["E501"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src/llmsec", "src/shopbot", "tests", "migrations"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["weasyprint.*", "garak.*", "pyrit.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not e2e'"
+markers = [
+    "e2e: drives the running docker compose stack; run with -m e2e",
+]
+filterwarnings = [
+    # Starlette asks for httpx2 in its TestClient; harmless here
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+[tool.coverage.run]
+source = ["llmsec", "shopbot"]
+branch = true
+omit = ["*/shopbot/__main__.py"]  # 5-line uvicorn launcher, exercised by the compose smoke test
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.uv]
+# Supply-chain cooldown: never resolve releases younger than this date. Bump deliberately.
+exclude-newer = "2026-11-30T00:00:00Z"

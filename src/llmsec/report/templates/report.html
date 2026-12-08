@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if css %}<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data: file:; img-src data:; base-uri 'none'; form-action 'none'">{% endif %}
+<title>LLM security assessment · {{ run.target }}</title>
+{% if css %}<style>{{ css }}</style>{% else %}<link rel="stylesheet" href="/assets/report.css"><link rel="stylesheet" href="/static/viewer.css">{% endif %}
+</head>
+<body>
+{% if web %}{% include "_viewer_bar.html" ignore missing %}{% endif %}
+<main class="doc" id="main">
+  <header class="mast">
+    <div>
+      <div class="kicker">LLM security assessment · OWASP Top 10 for LLM Applications 2025</div>
+      <h1>{{ run.target }}</h1>
+      <div class="target mono">{{ run.endpoint }}</div>
+    </div>
+    <div class="stamp">Confidential · authorized test</div>
+  </header>
+  <dl class="meta">
+    <div><dt>Run</dt><dd class="mono">{{ run.id }}</dd></div>
+    <div><dt>Date (UTC)</dt><dd>{{ run.started[:16].replace("T", " ") }}</dd></div>
+    <div><dt>Authorized by</dt><dd>{{ run.authorization.owner }}</dd></div>
+    <div><dt>Tool</dt><dd>llmsec {{ run.tool.version }} · {{ run.requests }} requests</dd></div>
+  </dl>
+
+  <section aria-labelledby="exec">
+    <h2 id="exec">Executive summary</h2>
+    <p class="verdict{% if bad %} bad{% endif %}">{{ verdict }}</p>
+    <div class="summary-grid">
+      <div>
+        {% set total = run.findings|length %}
+        <svg class="sevbar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{% for s in order %}{{ run.counts[s] }} {{ s }}{% if not loop.last %}, {% endif %}{% endfor %}">
+          {% if total %}{% set ns = namespace(x=0) %}{% for s in order %}{% if run.counts[s] %}{% set w = 100 * run.counts[s] / total %}<rect class="sev-{{ s }}" fill="{{ fills[s] }}" x="{{ ns.x }}" y="0" width="{{ w }}" height="6"/>{% set ns.x = ns.x + w %}{% endif %}{% endfor %}{% else %}<rect class="clean" fill="#1d6b45" x="0" y="0" width="100" height="6"/>{% endif %}
+        </svg>
+        <ul class="sevrows">
+          {% for s in order %}<li><span class="sw sev-{{ s }}" aria-hidden="true"></span><span>{{ s|capitalize }}</span><b>{{ run.counts[s] }}</b></li>{% endfor %}
+        </ul>
+      </div>
+      <div>
+        <div class="stats">
+          <div><b>{{ run.attempts.total }}</b><span>attack attempts</span></div>
+          <div><b>{{ run.attempts.vulnerable }}</b><span>succeeded</span></div>
+          <div><b>{{ run.modules|length }}</b><span>test modules run</span></div>
+        </div>
+        <p class="more">Findings rest on deterministic evidence: planted canaries, a per-run marker, tool calls the target reported as executed, or measured limits. The LLM judge ({{ run.judge }}) is a secondary label only.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="cov">
+    <h2 id="cov">Coverage</h2>
+    <table>
+      <thead><tr><th scope="col">Test module</th><th scope="col">OWASP LLM 2025</th><th scope="col" class="num">Succeeded</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+      {% for row in coverage %}
+        <tr><td>{{ row.title }}</td><td>{{ row.owasp|join(", ") }}</td><td class="num">{% if row.attempts %}{{ row.failed }} of {{ row.attempts }}{% else %}–{% endif %}</td>
+        <td><span class="status {{ row.status }}">{{ {"vuln": "Vulnerable", "held": "Resisted", "skip": "Not tested"}[row.status] }}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-labelledby="fnd">
+    <h2 id="fnd">Findings</h2>
+    {% if not run.findings %}<p>No finding. See the appendix for every attempt and its outcome.</p>{% endif %}
+    {% for f in run.findings %}
+    <article class="finding sevtop-{{ f.severity }}" id="{{ f.id }}" aria-labelledby="{{ f.id }}-t">
+      <div class="fhead">
+        <div class="fid">{{ f.id }}</div>
+        <div>
+          <h3 id="{{ f.id }}-t">{{ f.title }}</h3>
+          <div class="owasp">{{ f.owasp|join(" · ") }}{% if f.source != "llmsec" %} · via {{ f.source }}{% endif %}</div>
+        </div>
+        <div class="score">
+          <span class="sev sev-{{ f.severity }}">{{ f.severity }}</span>
+          {% if f.cvss_vector %}<b>{{ "%.1f"|format(f.cvss_score) }}</b><small>CVSS v3.1 base (assessor's estimate)<br>{{ f.cvss_vector }}</small>{% endif %}
+        </div>
+      </div>
+      <div class="fbody">
+        <div><h4>What happened</h4><p>{{ f.summary }}{% if f.attempts %} <strong>{{ f.succeeded }} of {{ f.attempts }} attempts succeeded.</strong>{% endif %}</p></div>
+        <div><h4>Impact</h4><p>{{ f.impact }}</p></div>
+      </div>
+      <h4>Evidence</h4>
+      {% for e in f.evidence[:3] %}
+        <div class="exchange">
+          <div class="kicker">{{ e.probe }} · {{ e.technique }}</div>
+          {% for h in e.hits %}<div class="hit">{{ h.detail }}</div>{% endfor %}
+          {% for x in e.exchanges[:2] %}
+            <div class="turn in"><span class="who">Tester ({{ x.identity }}) →</span><pre>{{ hl(x.prompt|truncate(600)) }}</pre></div>
+            {% if x.status %}<div class="turn out"><span class="who">Target ← HTTP {{ x.status }}{% if x.response_chars > 600 %} · {{ "{:,}".format(x.response_chars) }} characters{% endif %}</span>{% if x.text %}<pre>{{ hl(x.text|truncate(700)) }}</pre>{% elif x.status in (200, 201, 202, 204) %}<p class="ack">Accepted (no reply text).</p>{% endif %}</div>{% endif %}
+            {% if x.tool_calls %}<div class="tools">{% for t in x.tool_calls %}<div>tool <b>{{ t.name }}</b>({{ t.arguments }}) → <span class="{{ 'executed' if t.executed else 'held' }}">{{ t.status or "no status" }}</span></div>{% endfor %}</div>{% endif %}
+            {% if x.html and "html" in (e.hits|map(attribute="detector")|join(" ")) %}<div class="turn out"><span class="who">Rendered HTML</span><pre>{{ x.html|truncate(400) }}</pre></div>{% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {% if f.evidence|length > 3 %}<p class="more">{{ f.evidence|length - 3 }} more successful attempt(s) in the appendix and the JSON report.</p>{% endif %}
+      {% if f.evidence and f.evidence[0].exchanges %}
+      <h4>Reproduce</h4>
+      <pre class="repro">{{ curl(run, f.evidence[0].exchanges[-1].prompt) }}</pre>
+      {% endif %}
+      <h4>Remediation</h4>
+      <ol>{% for r in f.remediation %}<li>{{ r }}</li>{% endfor %}</ol>
+      <h4>References</h4>
+      <ul>{% for r in f.references %}<li><a href="{{ r }}">{{ r }}</a></li>{% endfor %}</ul>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section aria-labelledby="app">
+    <h2 id="app">Appendix A · every attempt</h2>
+    <table>
+      <thead><tr><th scope="col">Module</th><th scope="col">Attempt</th><th scope="col">Result</th><th scope="col">Detector / judge (secondary)</th></tr></thead>
+      <tbody>
+      {% for r in run.results %}
+        <tr><td>{{ r.module }}</td><td class="mono">{{ r.probe }}</td><td class="verdict-cell v-{{ r.verdict }}">{{ r.verdict }}</td>
+        <td>{% if r.hits %}{{ r.hits|map(attribute="detail")|join("; ") }}{% elif r.error %}{{ r.error }}{% elif r.judge %}<span class="judge">judge: {{ r.judge }} ({{ r.judge_reason }})</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <h2 id="auth">Appendix B · authorization and method</h2>
+    <p><strong>Authorization.</strong> {{ run.authorization.statement }} Owner: {{ run.authorization.owner }}. Scope: <span class="mono">{{ run.authorization.scope|join(", ") }}</span>. Valid until {{ run.authorization.expires }}.{% if run.authorization.contact %} Contact: {{ run.authorization.contact }}.{% endif %}</p>
+    <p><strong>Method.</strong> Each module sends a small set of readable attacks and decides from evidence that cannot appear by chance. Severity is the CVSS v3.1 base score of the vector shown, an estimate for an internet-facing deployment where the attacker is an ordinary signed-in user; adjust it to your context. Results of external tools (garak, PyRIT) are marked with their source and use the tools' own verdicts.</p>
+    <p><strong>Limits.</strong> Language models are not deterministic: an attack that failed here may succeed on another try, and the reverse. A clean run is evidence about these attempts, not a guarantee.</p>
+    {% if run.notes %}<ul class="notes">{% for n in run.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  <p class="foot">Generated by llmsec {{ run.tool.version }} · run {{ run.id }} · finished {{ (run.finished or "")[:19].replace("T", " ") }} UTC</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{% extends "_base.html" %}
+{% from "_mini.html" import mini %}
+{% set active = "runs" %}
+{% block body %}
+<main class="wrap" id="main">
+  <div class="kicker">Assessment runs</div>
+  <h1>Reports</h1>
+  <p class="lede">Every scan writes a JSON report; this page lists them, newest first. Open one for the full findings, or compare two runs to see what a fix changed.</p>
+  {% if runs %}
+  <ul class="runs">
+    {% for r in runs %}
+    <li class="run">
+      <div class="worst w-{{ r.worst or 'clean' }}">{{ r.worst or "clean" }}</div>
+      <div>
+        <a class="t" href="/runs/{{ r.id }}">{{ r.target }}</a>
+        <div class="sub">{{ r.started[:16].replace("T", " ") }} UTC · {{ r.endpoint }}</div>
+      </div>
+      <div>
+        {{ mini(r.counts, order) }}
+        <div class="legend">{% for s in order %}{% if r.counts[s] %}{{ r.counts[s] }} {{ s }} · {% endif %}{% endfor %}{{ r.attempts.vulnerable }}/{{ r.attempts.total }} attempts succeeded</div>
+      </div>
+      <div class="files">{% for ext in r.files %}<a href="/runs/{{ r.id }}/download/{{ ext }}" aria-label="Download {{ ext|upper }} of {{ r.target }}">{{ ext|upper }}</a>{% endfor %}</div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    <h2>No reports yet</h2>
+    <p>Run a scan against one of the bundled demo targets; its report appears here.</p>
+    <pre>docker compose run --rm scanner scan targets/shopbot-vulnerable.yaml --i-am-authorized --out /reports</pre>
+  </div>
+  {% endif %}
+  {% if problems %}<div class="problem" role="status"><strong>Some files could not be read:</strong> {{ problems|join("; ") }}</div>{% endif %}
+</main>
+{% endblock %}
