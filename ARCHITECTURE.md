@@ -42,7 +42,7 @@ flowchart LR
     V & H --> DB
 ```
 
-The compose networks keep the database and the targets unreachable from outside (`backend` and `targets` are internal); the targets and the viewer publish ports on 127.0.0.1 only. The capture container (screenshots) sits on its own internal network with the viewer and nothing else.
+The compose networks keep the database unreachable from outside (`backend` is internal) and give the scanner and the plugins a private path to the targets (`targets` is internal). Docker cannot publish ports from internal-only containers, so each target also joins a small `published` network that carries its 127.0.0.1 port and nothing else; the viewer publishes its port the same way through the default network. The capture container (screenshots) sits on its own internal network with the viewer and nothing else.
 
 ## One run
 

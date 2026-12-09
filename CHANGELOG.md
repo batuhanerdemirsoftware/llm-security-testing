@@ -49,3 +49,6 @@ A fresh reviewer read the code and documentation before release; every finding b
 - The garak and PyRIT containers are now read-only with tmpfs for their home and `/tmp`; the capture container drops all capabilities. (Verified by running both plugins and the capture against the demo.)
 - Documented, not changed: plugins are checked once at start and are not paced or scoped per request by llmsec; the login throttle is per client address; signing out does not revoke a copied session cookie; raw-text targets get the strict reading for quoted HTML.
 
+### Fixed in the first CI run
+
+- The demo targets' 127.0.0.1 ports (8601, 8602) were never reachable from the host: the targets sat only on internal networks, and Docker does not publish ports for those. Local checks had reached them from inside the compose network only. They now also join a `published` network that carries just their ports.

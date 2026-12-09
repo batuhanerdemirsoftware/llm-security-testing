@@ -12,7 +12,8 @@ x-app: &app
 
 x-target: &target
   <<: *app
-  networks: [backend, targets]
+  # "published" only lets Docker publish the 127.0.0.1 ports; internal networks cannot
+  networks: [backend, targets, published]
   depends_on:
     migrate: {condition: service_completed_successfully}
   restart: unless-stopped
@@ -190,6 +191,7 @@ services:
 
 networks:
   backend: {internal: true}
+  published: {}
   media: {internal: true}
   targets: {internal: true}
 
