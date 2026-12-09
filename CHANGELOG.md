@@ -52,3 +52,4 @@ A fresh reviewer read the code and documentation before release; every finding b
 ### Fixed in the first CI run
 
 - The demo targets' 127.0.0.1 ports (8601, 8602) were never reachable from the host: the targets sat only on internal networks, and Docker does not publish ports for those. Local checks had reached them from inside the compose network only. They now also join a `published` network that carries just their ports.
+- The `e2e` service had no build section and relied on a `llmsec:dev` image built by another service, so it failed on a clean CI runner; it now builds the dev image itself.

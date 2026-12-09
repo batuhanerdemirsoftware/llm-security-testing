@@ -163,6 +163,7 @@ services:
       db: {condition: service_healthy}
 
   e2e:
+    build: {context: ., target: dev}
     image: llmsec:dev
     profiles: [test]
     networks: [targets, default]
