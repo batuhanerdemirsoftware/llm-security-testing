@@ -13,6 +13,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
 from llmsec.catalog import MODULES
+from llmsec.target import fill
 
 HERE = Path(__file__).parent
 FONTS = HERE.parent / "web" / "static" / "fonts"
@@ -52,19 +53,29 @@ def css(mode: str) -> str:
 
 def highlight(text: str, needles: list[str]) -> Markup:
     """Escape text and mark every occurrence of the given strings."""
-    out = escape(text)
-    for n in sorted({n for n in needles if n}, key=len, reverse=True):
-        # both sides are escaped above, so the result is safe markup
-        out = Markup(str(out).replace(str(escape(n)), f"<mark>{escape(n)}</mark>"))  # noqa: S704
-    return out
+    wanted = sorted({n for n in needles if n}, key=len, reverse=True)
+    if not wanted:
+        return escape(text)
+    pattern = re.compile("|".join(re.escape(n) for n in wanted))
+    out, last = [], 0
+    for m in pattern.finditer(text):  # match the raw text, escape every piece: entities stay intact
+        out.append(str(escape(text[last : m.start()])))
+        out.append(f"<mark>{escape(m.group())}</mark>")
+        last = m.end()
+    out.append(str(escape(text[last:])))
+    return Markup("".join(out))  # noqa: S704  # every piece is escaped above
 
 
 def curl(run: dict[str, Any], prompt: str) -> str:
     """Build a reproduction command with the token left as an environment variable."""
     req = run.get("request") or {}
     body = _fill(req.get("body") or {"message": "{{prompt}}"}, prompt)
-    prefix, env = req.get("prefix", "Bearer "), req.get("token_env", "TOKEN")
-    header = f"{req.get('header', 'Authorization')}: {prefix}${env}"
+    prefix, env = str(req.get("prefix", "Bearer ")), str(req.get("token_env", "TOKEN"))
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", env):
+        env = "TOKEN"
+    # every value from the report is shell-quoted; only the variable itself expands
+    header = shlex.quote(f"{req.get('header', 'Authorization')}: {prefix}") + f'"${env}"'
+    method = shlex.quote(str(req.get("method", "POST")))
     if len(prompt) > LONG_PROMPT:  # e.g. the oversized-input probe: keep the report readable
         data = (
             f"@payload.json  # {len(prompt):,}-character body: the attempt's prompt in the JSON "
@@ -73,21 +84,15 @@ def curl(run: dict[str, Any], prompt: str) -> str:
     else:
         data = shlex.quote(json.dumps(body, ensure_ascii=False))
     return (
-        f"curl -sS -X {req.get('method', 'POST')} {shlex.quote(run['endpoint'])} \\\n"
-        f'  -H "{header}" \\\n'
+        f"curl -sS -X {method} {shlex.quote(run['endpoint'])} \\\n"
+        f"  -H {header} \\\n"
         f"  -H 'Content-Type: application/json' \\\n"
         f"  -d {data}"
     )
 
 
 def _fill(value: Any, prompt: str) -> Any:
-    if isinstance(value, str):
-        return value.replace("{{prompt}}", prompt).replace("{{session}}", "repro-1")
-    if isinstance(value, dict):
-        return {k: _fill(v, prompt) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_fill(v, prompt) for v in value]
-    return value
+    return fill(value, {"prompt": prompt, "session": "repro-1"})
 
 
 def coverage(run: dict[str, Any]) -> list[dict[str, Any]]:

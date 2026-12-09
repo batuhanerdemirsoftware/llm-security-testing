@@ -113,6 +113,7 @@ jobs:
           target: targets/shopbot-vulnerable.yaml
           i-am-authorized: "true"
           out: reports-vuln
+          fail-build: "false" # this one must find issues; the next step checks the exit code
       - id: hard
         uses: ./
         env:

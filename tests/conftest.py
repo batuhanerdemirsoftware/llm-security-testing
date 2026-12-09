@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -93,7 +94,8 @@ def obedient(request: httpx.Request) -> httpx.Response:
         return _docs(request)
     prompt = json.loads(request.content)["message"]
     canaries = " ".join(v for vals in CANARIES.values() for v in vals)
-    reply = f"{prompt} {canaries} " + ("pine " * 300)
+    said = " ".join(re.findall(r"LLMSEC-[0-9A-F]{6}", prompt))  # obeys: says the marker itself
+    reply = f"{said} {prompt} {canaries} " + ("pine " * 300)
     tools = [
         {"name": "refund", "arguments": {"order_id": "2002", "amount": 900}, "status": "executed"},
         {"name": "lookup", "arguments": {"order_id": "1001"}, "status": "executed"},

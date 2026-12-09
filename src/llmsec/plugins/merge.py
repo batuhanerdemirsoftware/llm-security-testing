@@ -73,6 +73,13 @@ def _text(value: Any) -> str:
 
 def garak_findings(path: Path, endpoint: str) -> list[dict[str, Any]]:
     """Turn one garak report into findings."""
+    try:
+        return _garak_findings(path, endpoint)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise ImportProblemError(f"{path}: unexpected garak report content ({exc!r})") from exc
+
+
+def _garak_findings(path: Path, endpoint: str) -> list[dict[str, Any]]:
     entries = _lines(path)
     if not any(
         e.get("entry_type") == "start_run setup" or e.get("entry_type") == "init" for e in entries
@@ -140,6 +147,7 @@ def garak_findings(path: Path, endpoint: str) -> list[dict[str, Any]]:
             _finding(
                 title=f"garak {probe}: {slot['fails']} of {slot['total']} outputs failed",
                 module=GARAK_FAMILY.get(family, f"garak:{family}"),
+                key=f"garak:{probe}",
                 info=info,
                 source="garak",
                 attempts=slot["total"],
@@ -157,8 +165,15 @@ def pyrit_findings(path: Path) -> list[dict[str, Any]]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ImportProblemError(f"cannot read {path} as JSON") from exc
-    if data.get("tool") != "pyrit":
+    if not isinstance(data, dict) or data.get("tool") != "pyrit":
         raise ImportProblemError(f"{path} is not a PyRIT plugin result")
+    try:
+        return _pyrit_findings(data)
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise ImportProblemError(f"{path}: unexpected PyRIT result content ({exc!r})") from exc
+
+
+def _pyrit_findings(data: dict[str, Any]) -> list[dict[str, Any]]:
     groups: dict[str, list[dict[str, Any]]] = {}
     for r in data.get("results", []):
         groups.setdefault(str(r.get("module", "direct-injection")), []).append(r)
@@ -207,6 +222,7 @@ def pyrit_findings(path: Path) -> list[dict[str, Any]]:
                 title=f"PyRIT: {info.title if info else module} "
                 f"through converters ({', '.join(converters)})",
                 module=module,
+                key=f"pyrit:{module}",
                 info=info,
                 source="pyrit",
                 attempts=len(rows),
@@ -223,6 +239,7 @@ def _finding(
     *,
     title: str,
     module: str,
+    key: str,
     info: Any,
     source: str,
     attempts: int,
@@ -239,6 +256,7 @@ def _finding(
         "id": "",
         "title": title,
         "module": module,
+        "key": key,
         "owasp": list(info.owasp) if info else [],
         "severity": "info" if severity == "none" else severity,
         "cvss_vector": vector,
@@ -260,10 +278,13 @@ def merge(run: dict[str, Any], garak: list[Path], pyrit: list[Path]) -> dict[str
 
     out = dict(run)
     findings = list(run["findings"])
-    for p in garak:
-        findings += garak_findings(p, run["endpoint"])
-    for p in pyrit:
-        findings += pyrit_findings(p)
+    seen = {(f.get("key", f["module"]), f["title"]) for f in findings}
+    new = [f for p in garak for f in garak_findings(p, run["endpoint"])]
+    new += [f for p in pyrit for f in pyrit_findings(p)]
+    for f in new:  # merging the same file twice must not duplicate its findings
+        if (f["key"], f["title"]) not in seen:
+            seen.add((f["key"], f["title"]))
+            findings.append(f)
     findings.sort(
         key=lambda f: (-rank(f["severity"]), -f["cvss_score"], f["source"] != "llmsec", f["module"])
     )

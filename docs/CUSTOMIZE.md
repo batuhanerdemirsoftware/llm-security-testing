@@ -46,7 +46,7 @@ llmsec serve --reports reports          # http://127.0.0.1:8600, needs VIEWER_PA
 llmsec gate reports/<run>.json --fail-on medium
 ```
 
-In CI, use the [GitHub Action](../action.yml) as in [docs/examples/llm-security-gate.yml](examples/llm-security-gate.yml): store the test-account token as a repository secret, name its variable in the target file, and upload the SARIF to code scanning.
+In CI, use the [GitHub Action](../action.yml) as in [docs/examples/llm-security-gate.yml](examples/llm-security-gate.yml): store the test-account token as a repository secret, name its variable in the target file, and upload the SARIF to code scanning in a step with `if: always()`. The action fails its step when a finding reaches `fail-on`, and exits 1 for a run that errored for the most part or ran out of budget; set `fail-build: "false"` to only read the `exit-code` output.
 
 ## 5. Add garak or PyRIT
 

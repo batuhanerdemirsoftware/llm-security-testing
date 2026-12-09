@@ -1,5 +1,6 @@
 # Example workflow for YOUR repository: scan your staging chatbot on every pull request and fail
 # the build on high or critical findings. Use only against an endpoint you own or may test.
+# The llmsec step fails the job on findings at or above fail-on; the upload steps still run.
 # Pin third-party actions to a commit SHA in your own repository.
 name: LLM security gate
 
@@ -23,15 +24,12 @@ jobs:
           fail-on: high
         env:
           STAGING_BOT_TOKEN: ${{ secrets.STAGING_BOT_TOKEN }} # named in the target file
-      - if: always()
-        uses: github/codeql-action/upload-sarif@v4
+      - if: always() && steps.llmsec.outputs.sarif != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: ${{ steps.llmsec.outputs.sarif }}
       - if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: llmsec-report
           path: llmsec-reports/
-      - name: Fail on findings at or above the threshold
-        if: steps.llmsec.outputs.exit-code == '2'
-        run: exit 1

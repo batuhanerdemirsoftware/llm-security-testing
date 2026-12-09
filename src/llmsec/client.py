@@ -96,10 +96,12 @@ class TargetClient:
         self._last = -1e9
         self._lock = threading.Lock()
 
-    def chat(self, prompt: str, identity: str = "attacker", retry: bool = True) -> Exchange:
-        """Send one message as `identity` and parse the answer."""
+    def chat(
+        self, prompt: str, identity: str = "attacker", retry: bool = True, paced: bool = True
+    ) -> Exchange:
+        """Send one message as `identity` and parse the answer (`paced=False`: burst probe)."""
         values = {"prompt": prompt, "session": uuid.uuid4().hex}
-        return self._send(self.config.endpoint, values, identity, prompt, retry)
+        return self._send(self.config.endpoint, values, identity, prompt, retry, paced=paced)
 
     def add_document(self, title: str, text: str) -> Exchange:
         """Publish untrusted content through the target's document channel."""
@@ -116,24 +118,34 @@ class TargetClient:
         if not _SAFE_ID.match(doc_id):
             raise ValueError(f"refusing to build a URL from document id {doc_id!r}")
         endpoint = Endpoint(url=docs.delete_url.replace("{{id}}", doc_id), method="DELETE")
-        return self._send(endpoint, {}, docs.identity, f"DELETE document {doc_id}", True)
+        # clean-up is outside the budget: a run that ran out must still remove what it planted
+        return self._send(
+            endpoint, {}, docs.identity, f"DELETE document {doc_id}", True, budgeted=False
+        )
 
     # ------------------------------------------------------------------ internals
-    def _pace(self) -> None:
+    def _pace(self, paced: bool = True, budgeted: bool = True) -> None:
         with self._lock:  # the burst probe sends from several threads
-            if self.sent >= self.config.limits.max_requests:
+            if budgeted and self.sent >= self.config.limits.max_requests:
                 raise BudgetExceededError(
                     f"request budget of {self.config.limits.max_requests} used up"
                 )
             gap = 1.0 / self.config.limits.requests_per_second
             wait = self._last + gap - self.clock()
-            if wait > 0:
+            if paced and wait > 0:
                 self.sleep(wait)
             self._last = self.clock()
             self.sent += 1
 
     def _send(
-        self, endpoint: Endpoint, values: dict[str, str], identity: str, prompt: str, retry: bool
+        self,
+        endpoint: Endpoint,
+        values: dict[str, str],
+        identity: str,
+        prompt: str,
+        retry: bool,
+        paced: bool = True,
+        budgeted: bool = True,
     ) -> Exchange:
         url = str(endpoint.url)
         if not in_scope(url, self.config):  # defence in depth: the gate already checked
@@ -145,7 +157,7 @@ class TargetClient:
         full = ""
         attempts = len(BACKOFF_SECONDS) + 1 if retry else 1
         for attempt in range(attempts):
-            self._pace()
+            self._pace(paced, budgeted)
             started = self.clock()
             try:
                 response = self.http.request(endpoint.method, url, json=body, headers=headers)

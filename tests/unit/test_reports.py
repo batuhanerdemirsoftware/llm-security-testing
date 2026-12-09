@@ -49,7 +49,9 @@ def test_html_escapes_attack_content_and_locks_down_the_page(
     assert "Content-Security-Policy" in page and "default-src 'none'" in page
     assert "data:font/woff2;base64," in page
     assert "<mark>" in page  # the marker and canaries are highlighted
-    assert "Authorization: Bearer $TEST_TOKEN_A" in page and "test-token-a" not in page
+    # the token stays a shell variable: 'Authorization: Bearer '"$TEST_TOKEN_A"
+    assert "Authorization: Bearer &#39;&#34;$TEST_TOKEN_A&#34;" in page
+    assert "test-token-a" not in page
 
 
 def test_html_modes(vulnerable_run: dict[str, Any]) -> None:

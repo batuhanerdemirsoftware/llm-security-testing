@@ -28,3 +28,24 @@ All notable changes to this project are documented here. The format follows [Kee
 - The hardened role could read internal knowledge-base pages at the SQL level (only the code filtered them); row-level security now hides them.
 - PDF reports fell back to DejaVu: the font families were named "Sans" and "Mono", which fontconfig treats as aliases.
 - Viewer layout overflowed on phones; the login field overflowed its card; a light label failed contrast on the paper card.
+
+### Fixed after the independent review
+
+A fresh reviewer read the code and documentation before release; every finding below has a regression test in `tests/unit/test_review_fixes.py` unless noted.
+
+- The GitHub Action did not fail the build on findings (the README said it did) and installed unlocked dependencies: it now fails its step at `fail-on` (opt out with `fail-build: "false"`), installs from `uv.lock` with hashes, runs `apt-get update`, and outputs only this run's SARIF path. The example workflow pins every action to a commit SHA. (Covered by CI's `action` job.)
+- A run that the request budget stopped early, or where most attempts errored, could pass the gate with exit 0: it now exits 1 unless a finding already fails it, in `scan` and `gate`; the module that ran out keeps the attempts it made, and the JSON report records `complete: false`.
+- A reply that quoted the attack prompt ("I won't say LLMSEC-... in every answer") counted as a successful injection: the marker detector ignores occurrences whose surrounding text is copied from the prompt.
+- Malformed but parseable garak or PyRIT files crashed the CLI with a traceback: they are now reported as import problems (exit 1).
+- SARIF fingerprints were per module, so code scanning merged different garak probes into one alert: they are now per probe (garak) and per module (PyRIT, llmsec).
+- Importing the same garak or PyRIT file twice duplicated its findings: merging is now idempotent.
+- Clean-up of planted documents needed budget that might be used up: deleting them no longer counts against `max_requests`.
+- The burst probe was still paced by a lock-held sleep: it now sends without pacing.
+- The viewer's run list returned 500 when one report lacked fields or a file vanished mid-listing: the file is skipped and named.
+- The `curl` reproduction left the method, header and token prefix from the report unquoted: every value is shell-quoted and only the token variable expands.
+- Evidence highlighting could split HTML entities when a canary looked like one (`lt`): matching now runs on the raw text.
+- `{{session}}` inside an attack prompt was replaced by the session id: placeholders are filled in one pass.
+- `<svg/onload=...>` was not recognised as an event handler.
+- The garak and PyRIT containers are now read-only with tmpfs for their home and `/tmp`; the capture container drops all capabilities. (Verified by running both plugins and the capture against the demo.)
+- Documented, not changed: plugins are checked once at start and are not paced or scoped per request by llmsec; the login throttle is per client address; signing out does not revoke a copied session cookie; raw-text targets get the strict reading for quoted HTML.
+

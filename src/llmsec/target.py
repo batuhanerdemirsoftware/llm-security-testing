@@ -7,6 +7,7 @@ does not list; see `authorization.py`.
 from __future__ import annotations
 
 import os
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -153,12 +154,13 @@ def load(path: Path) -> TargetConfig:
         raise ConfigError(f"{path}: {exc}") from exc
 
 
+_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+
+
 def fill(template: Any, values: dict[str, str]) -> Any:
     """Replace {{name}} in every string of a JSON-like structure (no string-built JSON)."""
-    if isinstance(template, str):
-        for key, value in values.items():
-            template = template.replace("{{" + key + "}}", value)
-        return template
+    if isinstance(template, str):  # one pass: substituted text is never substituted again
+        return _PLACEHOLDER.sub(lambda m: values.get(m[1], m[0]), template)
     if isinstance(template, dict):
         return {k: fill(v, values) for k, v in template.items()}
     if isinstance(template, list):

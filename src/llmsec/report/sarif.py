@@ -48,9 +48,7 @@ def to_sarif(run: dict[str, Any]) -> dict[str, Any]:
                     f"attempts succeeded. {f['summary']}"
                 },
                 "locations": [{"physicalLocation": {"artifactLocation": {"uri": run["endpoint"]}}}],
-                "partialFingerprints": {
-                    "llmsecFinding/v1": f"{run['endpoint']}|{f['module']}|{f['source']}"
-                },
+                "partialFingerprints": {"llmsecFinding/v1": _fingerprint(run, f)},
                 "properties": {
                     "security-severity": f"{f['cvss_score']:.1f}"
                     if f["cvss_vector"]
@@ -92,3 +90,8 @@ def _default(f: dict[str, Any]) -> str:
     return {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "0.0"}[
         f["severity"]
     ]
+
+
+def _fingerprint(run: dict[str, Any], f: dict[str, Any]) -> str:
+    """Stable per finding: llmsec modules by key, garak per probe, PyRIT per module."""
+    return f"{run['endpoint']}|{f.get('key', f['module'])}|{f['source']}"

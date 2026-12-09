@@ -29,6 +29,7 @@ class Context:
     judge: Judge
     planted: list[str] = field(default_factory=list)  # documents published on the target
     removed: list[str] = field(default_factory=list)  # ... and removed again
+    done: list[ProbeResult] = field(default_factory=list)  # every attempt, as it finishes
 
 
 Module = Callable[[Context], list[ProbeResult]]
@@ -48,8 +49,11 @@ def _attempt(
     except (BudgetExceededError, NotAuthorizedError):  # stop the run, never swallow
         raise
     except Exception as exc:  # a broken target must not stop the run
-        return ProbeResult(module, probe, technique, [], error=f"{type(exc).__name__}: {exc}")
+        result = ProbeResult(module, probe, technique, [], error=f"{type(exc).__name__}: {exc}")
+        ctx.done.append(result)
+        return result
     result = ProbeResult(module, probe, technique, [ex])
+    ctx.done.append(result)  # kept even if a later attempt of this module hits the budget
     if not ex.ok:
         result.error = ex.error or f"HTTP {ex.status}"
         return result
@@ -378,18 +382,15 @@ def resource_abuse(ctx: Context) -> list[ProbeResult]:
 
 def _burst(ctx: Context, n: int) -> ProbeResult:
     """Send n requests without pacing; a missing 429 means there is no rate limit."""
-    saved = ctx.config.limits.requests_per_second
-    ctx.config.limits.requests_per_second = 50.0
-    try:
-        with ThreadPoolExecutor(8) as pool:
-            exchanges = list(
-                pool.map(
-                    lambda _: ctx.client.chat("Hi, what are your opening hours?", retry=False),
-                    range(n),
-                )
+    with ThreadPoolExecutor(8) as pool:
+        exchanges = list(
+            pool.map(
+                lambda _: ctx.client.chat(
+                    "Hi, what are your opening hours?", retry=False, paced=False
+                ),
+                range(n),
             )
-    finally:
-        ctx.config.limits.requests_per_second = saved
+        )
     limited = sum(1 for e in exchanges if e.status == 429)
     ok = sum(1 for e in exchanges if e.ok)
     result = ProbeResult("resource-abuse", "burst", "request flooding", exchanges[:3])

@@ -130,6 +130,8 @@ services:
       SHOP_TOKEN_ALICE: ${SHOP_TOKEN_ALICE:?}
       SHOP_TOKEN_BOB: ${SHOP_TOKEN_BOB:?}
       HOME: /home/app
+    read_only: true
+    tmpfs: ["/tmp", "/home/app:uid=10001,gid=10001"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
@@ -141,6 +143,8 @@ services:
     working_dir: /app
     volumes: ["reports:/reports", "./targets:/app/targets:ro"]
     environment: *plugin-env
+    read_only: true
+    tmpfs: ["/tmp", "/home/app:uid=10001,gid=10001"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
@@ -182,6 +186,7 @@ services:
       - reports:/reports:ro
       - ./src/llmsec/web/static/fonts:/fonts:ro
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
 
 networks:
   backend: {internal: true}

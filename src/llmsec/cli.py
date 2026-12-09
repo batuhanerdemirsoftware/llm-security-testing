@@ -92,8 +92,24 @@ def _gate(run: dict[str, object], fail_on: str) -> int:
     if worst:
         typer.echo(f"FAIL: {len(worst)} finding(s) at or above {fail_on}.", err=True)
         return EXIT_FINDINGS
+    problem = _incomplete(run)
+    if problem:  # no finding, but too little was tested to call it a pass
+        typer.echo(f"ERROR: {problem}; not a pass.", err=True)
+        return 1
     typer.echo(f"PASS: no finding at or above {fail_on}.", err=True)
     return 0
+
+
+def _incomplete(run: dict[str, object]) -> str | None:
+    attempts = run.get("attempts")
+    total = errors = 0
+    if isinstance(attempts, dict):
+        total, errors = int(attempts.get("total", 0)), int(attempts.get("errors", 0))
+    if run.get("complete") is False:
+        return "the request budget ran out before every module ran"
+    if total and errors * 2 > total:
+        return f"{errors} of {total} attempts failed with errors"
+    return None
 
 
 @app.command()

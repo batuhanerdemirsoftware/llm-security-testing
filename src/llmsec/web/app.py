@@ -87,7 +87,10 @@ class Reports:
         self.problems: list[str] = []
 
     def _read(self, path: Path) -> dict[str, Any] | None:
-        mtime = path.stat().st_mtime
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:  # removed between listing and reading
+            return None
         cached = self._cache.get(path)
         if cached and cached[0] == mtime:
             return cached[1]
@@ -111,22 +114,26 @@ class Reports:
             data = self._read(path)
             if not data or not RUN_ID.match(str(data.get("id", ""))):
                 continue
-            counts = data["counts"]
-            worst = next((s for s in SEVERITY_ORDER if counts.get(s)), None)
-            files = [ext for ext in DOWNLOADS if (self.folder / f"{data['id']}.{ext}").exists()]
-            out.append(
-                RunSummary(
-                    data["id"],
-                    data["target"],
-                    data["endpoint"],
-                    data["started"],
-                    counts,
-                    data["attempts"],
-                    worst,
-                    files,
-                )
-            )
+            try:
+                out.append(self._summary(data))
+            except (KeyError, TypeError, AttributeError):  # one bad file must not hide the rest
+                self.problems.append(f"{path.name}: missing fields, skipped")
         return out
+
+    def _summary(self, data: dict[str, Any]) -> RunSummary:
+        counts = dict(data["counts"])
+        worst = next((s for s in SEVERITY_ORDER if counts.get(s)), None)
+        files = [ext for ext in DOWNLOADS if (self.folder / f"{data['id']}.{ext}").exists()]
+        return RunSummary(
+            data["id"],
+            str(data["target"]),
+            str(data["endpoint"]),
+            str(data["started"]),
+            counts,
+            dict(data["attempts"]),
+            worst,
+            files,
+        )
 
     def get(self, run_id: str) -> dict[str, Any]:
         """One run's JSON, or 404."""

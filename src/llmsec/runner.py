@@ -38,6 +38,7 @@ class Run:
     version: str = __version__
     request: dict[str, Any] = field(default_factory=dict)  # for reproduction commands
     highlight: list[str] = field(default_factory=list)  # marker and canaries, marked in evidence
+    complete: bool = True  # False when the budget stopped the run before every module ran
 
     def counts(self) -> dict[str, int]:
         """Count findings per severity."""
@@ -65,6 +66,7 @@ class Run:
             "requests": self.requests,
             "judge": self.judge,
             "notes": self.notes,
+            "complete": self.complete,
             "request": self.request,
             "highlight": self.highlight,
             "counts": self.counts(),
@@ -123,7 +125,14 @@ def scan(
         try:
             results = MODULE_FUNCS[key](ctx)
         except BudgetExceededError as exc:
-            run.notes.append(f"Stopped in {key}: {exc}. Later modules did not run.")
+            partial = [x for x in ctx.done if x.module == key]
+            run.modules.append(key)
+            run.results.extend(partial)
+            run.complete = False
+            run.notes.append(
+                f"Stopped in {key} after {len(partial)} attempt(s): {exc}. "
+                "Later modules did not run; this run is incomplete."
+            )
             log.warning("run.budget", module=key)
             break
         run.modules.append(key)
